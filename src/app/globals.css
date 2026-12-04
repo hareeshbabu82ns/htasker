@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@source not "../../legacy";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-input: var(--input);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-glow: 0 10px 40px -12px color-mix(in oklab, var(--brand) 60%, transparent);
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-up: fade-up 0.5s var(--ease-spring) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-ring: pulse-ring 2s var(--ease-spring) infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes modal-in {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 45%, transparent); }
+    70% { box-shadow: 0 0 0 10px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+}
+
+:root {
+  --bg: #f6f6f8;
+  --bg-elevated: #ffffff;
+  --fg: #0b0b0f;
+  --fg-muted: #5c5f6a;
+  --fg-subtle: #8b8e99;
+  --card: #ffffff;
+  --card-hover: #fbfbfc;
+  --line: rgb(15 15 25 / 0.07);
+  --line-strong: rgb(15 15 25 / 0.13);
+  --input: rgb(15 15 25 / 0.04);
+  --brand: #6d4dff;
+  --brand-2: #22c3e6;
+  --brand-fg: #ffffff;
+  --brand-soft: rgb(109 77 255 / 0.1);
+  --success: #12a37b;
+  --warning: #d98a06;
+  --danger: #e5484d;
+  --danger-soft: rgb(229 72 77 / 0.1);
+  --shadow-card: 0 1px 2px rgb(15 15 25 / 0.04), 0 4px 16px -6px rgb(15 15 25 / 0.08);
+  --shadow-pop: 0 24px 60px -18px rgb(15 15 25 / 0.28), 0 2px 6px rgb(15 15 25 / 0.06);
+  --glow: radial-gradient(1200px 500px at 15% -10%, rgb(109 77 255 / 0.09), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgb(34 195 230 / 0.07), transparent 60%);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #07070a;
+  --bg-elevated: #0f0f14;
+  --fg: #f4f4f6;
+  --fg-muted: #a1a3ad;
+  --fg-subtle: #6c6f7b;
+  --card: rgb(255 255 255 / 0.035);
+  --card-hover: rgb(255 255 255 / 0.055);
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.13);
+  --input: rgb(255 255 255 / 0.045);
+  --brand: #8b70ff;
+  --brand-2: #38d3f2;
+  --brand-fg: #ffffff;
+  --brand-soft: rgb(139 112 255 / 0.14);
+  --success: #2fd39f;
+  --warning: #f5b544;
+  --danger: #ff6369;
+  --danger-soft: rgb(255 99 105 / 0.13);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 30px 80px -20px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --glow: radial-gradient(1200px 520px at 10% -12%, rgb(139 112 255 / 0.16), transparent 60%),
+    radial-gradient(900px 420px at 100% -5%, rgb(56 211 242 / 0.09), transparent 60%);
+  color-scheme: dark;
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html { -webkit-tap-highlight-color: transparent; text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-feature-settings: "cv11", "ss01", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100dvh;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: var(--glow);
+    pointer-events: none;
+    z-index: -1;
+  }
+  ::selection { background: color-mix(in oklab, var(--brand) 35%, transparent); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
+  .dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  .dark input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .text-gradient {
+    background: linear-gradient(120deg, var(--fg) 20%, color-mix(in oklab, var(--brand) 70%, var(--fg)) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .brand-gradient { background: linear-gradient(135deg, var(--brand), color-mix(in oklab, var(--brand) 55%, var(--brand-2))); }
+  .surface {
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+  }
+  .glass {
+    background: color-mix(in oklab, var(--bg-elevated) 72%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .skeleton {
+    background: linear-gradient(90deg, var(--input) 25%, var(--line-strong) 50%, var(--input) 75%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

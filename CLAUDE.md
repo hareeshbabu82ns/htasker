@@ -1,136 +1,53 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code when working in this repository.
 
 ## Project
 
-**HTracker** — A mobile-first PWA for tracking time, counters, amounts, occurrences, and custom metrics. Built with Next.js 16 (App Router), MongoDB via Prisma 6, NextAuth v5, and shadcn/ui (new-york). Single-user via NextAuth JWT sessions.
+**HTracker** — track anything (timer, duration, counter, amount, measurement, occurrence, event, rating, fuel) with per-group and per-tracker custom properties, notes, goals and charts. Mobile/iPad-first SPA, full width on desktop, dark mode by default. Single deployable Next.js app + MongoDB.
 
-## Key Commands
+`legacy/` holds the previous app (Prisma/NextAuth). It is reference only: excluded from tsconfig, ESLint, Tailwind sources, Prettier and the Docker build context. Don't edit it or import from it.
+
+## Commands
 
 ```bash
-npm run dev         # Start dev server (Turbopack)
-npm run build       # Production build (standalone output)
-npm start           # Start production server
-npm run lint        # ESLint
-npm run seed        # Seed database (prisma/seed.ts)
-npm run test        # Run Vitest unit tests
-npm run test:watch    # Vitest watch mode
-npm run test:coverage # Vitest with coverage
-npm run test:e2e      # Playwright E2E tests
-npm run format      # Prettier format all
-npx prisma migrate  # Run database migrations
-docker compose up   # Full stack (app + MongoDB replica set)
+npm run dev            # dev server (needs MongoDB: docker compose -f docker-compose.dev.yml up -d)
+npm run build          # production build (standalone)
+npm run lint           # ESLint (flat config, eslint-config-next)
+npm run typecheck      # tsc --noEmit
+npm test               # Vitest (src/**/*.test.ts, node env)
+npm run icons          # regenerate PNG icons from public/icons/icon.svg
+docker compose up -d   # production stack (app image from GHCR + mongo:8)
 ```
 
 ## Architecture
 
-### Routing & Layouts
+- `src/app/(auth)/` — login (email/username + passkey), register (first user → admin), two-factor.
+- `src/app/(app)/` — authenticated SPA pages: dashboard, trackers, trackers/[id], groups, insights, settings/{,security,api,data,admin}. `layout.tsx` checks the session server-side and renders `AppShell`; pages are client components fetching via TanStack Query.
+- `src/app/api/auth/[...all]` — Better Auth handler. `src/app/api/v1/**` — REST API used by both the UI and external apps. `src/app/api/health` — health check.
+- `src/proxy.ts` — Next 16 proxy (formerly middleware): optimistic cookie redirect only.
+- `src/lib/server/` — server-only code (`import "server-only"`):
+  - `auth.ts` Better Auth config (username, twoFactor, passkey, admin, nextCookies). `databaseHooks.user.create.before` makes the first user admin and enforces the registration policy from `Settings`.
+  - `http.ts` `route()` wrapper: connects DB, resolves the principal (API key `htk_…` via Bearer / `x-api-key`, else session), enforces scopes (`GET`=read, else write), `apiKey:false`, `admin:true`, maps `HttpError`/`ZodError` to JSON.
+  - `services/` trackers, entries (per-kind rules in `applyKindRules`, prop coercion/required checks in `normalizeProps`), groups, stats (Mongo aggregations, tz-aware), io (JSON/CSV import-export with de-dup), api-keys (sha256-hashed).
+  - `mongo.ts` cached native `MongoClient` (for Better Auth) and Mongoose connection (app models).
+- `src/models/index.ts` — Mongoose models with explicit doc interfaces. Always pass the interface to `new Schema<T>()`; schema type inference makes `tsc` run out of memory.
+- `src/lib/` (client-safe): `types.ts` DTOs, `schemas.ts` Zod schemas shared by client and server, `kinds.ts` tracker-kind metadata/defaults, `calc.ts` pure aggregation/streak/fuel math (unit tested), `dates.ts`, `format.ts`, `api-client.ts`, `auth-client.ts`.
+- `src/hooks/queries.ts` — all TanStack Query hooks + mutations; mutations invalidate tracker/entry/overview queries.
+- `src/components/ui/` — in-house primitives on Radix + CVA (Button, Input/Select/Field, Modal = vaul bottom sheet on phones / dialog ≥768px, Menu, Segmented, Switch, Icon registry, ConfirmProvider).
+- `src/components/app/` — shell (sidebar: full ≥1024px, icon rail 768–1023px; bottom nav + FAB on phones), shell-context (`openEntry`, `openTrackerForm`, `openQuickLog`), quick-log palette.
+- `src/components/trackers/` — tracker card, quick action, entry form (per kind), tracker form, field editor, prop inputs, entry row. `src/components/charts/` — Recharts wrappers, sparkline, ring, heatmap.
 
-- `app/page.tsx` — Public landing page
-- `app/layout.tsx` — Root layout (ThemeProvider from next-themes, Geist fonts)
-- `app/(auth)/login/page.tsx`, `app/(auth)/register/page.tsx` — Auth pages
-- `app/(secured)/layout.tsx` — Authenticated layout with sidebar nav + QueryClientProvider
-- `app/(secured)/dashboard/page.tsx` — Dashboard: summary stats + pinned trackers + recent trackers + quick-action cards
-- `app/(secured)/trackers/page.tsx` — Paginated tracker list with filters
-- `app/(secured)/trackers/[id]/page.tsx` — Tracker detail view + entries + charts
-- `app/(secured)/trackers/[id]/edit/page.tsx` — Tracker edit form
-- `app/(secured)/trackers/new/page.tsx` — New tracker creation form
-- `app/(secured)/trackers/compare/page.tsx` — Cross-tracker comparison
-- `app/(secured)/boards/page.tsx`, `app/(secured)/boards/[boardId]/page.tsx` — Kanban boards list + board view
-- `app/(secured)/boards/[boardId]/tasks/[taskId]/page.tsx` — Individual task detail
-- `app/(secured)/stats/page.tsx` — Aggregate stats across all trackers
-- `app/(secured)/timer/page.tsx`, `app/(secured)/counter/page.tsx`, `app/(secured)/amount/page.tsx`, `app/(secured)/occurrence/page.tsx` — Quick-add entry pages by type
-- `app/(secured)/settings/profile/page.tsx`, `app/(secured)/settings/export/page.tsx`, `app/(secured)/settings/api-tokens/page.tsx` — Settings pages
-- `app/api/v1/trackers/` — REST API v1 endpoints (legacy/alternative to server actions)
+## Data model
 
-### Auth
+Better Auth collections: `user` (role, banned, twoFactorEnabled, username), `session`, `account`, `verification`, `twoFactor`, `passkey`. App collections: `groups` (fields[]), `trackers` (kind, config, fields[], goal, slug unique per user), `entries` (timestamp, endedAt, value, note, tags, props, fuel, running, source), `apikeys`, `settings` (singleton `_id: "app"`). Every app document carries `userId`; always filter by it.
 
-- `auth.ts` — NextAuth v5 config with Prisma adapter, Credentials + Google + GitHub providers, JWT session strategy
-- `auth.config.ts` — Route protection config: protected routes (`/dashboard`, `/trackers`, `/settings`), auth routes (`/login`, `/register`), `authorized` callback for unauthenticated redirects
-- `middleware.ts` — NextAuth `auth` middleware with matcher excluding API/static assets
-- `lib/api/auth.ts` — Auth helper utilities for API routes
+Entry `value` semantics: seconds for timer/duration, amount for amount/fuel (total cost), count for counter/occurrence/event, score for rating. A running timer is an entry with `running: true`, excluded from stats.
 
-### Server Actions (primary business logic)
+## Conventions
 
-- `app/actions/auth.ts` — signIn, signOut, signUp
-- `app/actions/trackers.ts` — Tracker CRUD + paginated list with filters (status, type, search, sort). Returns `TrackerPagingResponse`.
-- `app/actions/entries.ts` — Entry CRUD + timer start/stop, counter add/sub, stats aggregation. All mutations use Prisma transactions.
-- `app/actions/boards.ts` — Board CRUD + list
-- `app/actions/board-tasks.ts` — BoardTask CRUD + reordering
-- `app/actions/api-tokens.ts` — API token CRUD
-- `app/actions/users.ts` — User profile management
-
-### Data Layer
-
-- **Prisma schema**: `prisma/schema.prisma` — MongoDB (provider: mongodb)
-  - Models: `User` → (1:N) `Tracker` → (1:N) `TrackerEntry`; `Board` → (1:N) `BoardColumn` → (1:N) `BoardTask`; `ApiToken`; `Account`; `VerificationToken`
-  - Enums: `TrackerType` (TIMER, COUNTER, AMOUNT, OCCURRENCE, CUSTOM), `TrackerStatus` (ACTIVE, INACTIVE, ARCHIVED)
-  - Embedded `TrackerStatistics` (type)
-- `lib/db/prisma.ts` — Singleton PrismaClient with dev log config
-- `types/index.ts` — TypeScript interfaces mirroring Prisma models + discriminated unions + type guards + form value types
-
-### Client-Side Data Fetching
-
-- `hooks/useTracker.ts` — React hook wrapping server actions (addTracker, fetchTrackers, fetchTracker, changeStatus, removeTracker, addEntry, updateEntry, deleteEntry, fetchEntries)
-- `hooks/queries/trackerQueries.ts`, `hooks/queries/boardQueries.ts` — TanStack Query hook definitions
-- `hooks/useBoardQuery.ts`, `hooks/useTrackerQuery.ts` — Shared query hook wrappers
-- `hooks/use-mobile.ts`, `hooks/useDebounce.ts`, `hooks/useOfflineStatus.ts`, `hooks/usePullToRefresh.ts`, `hooks/useSwipeGesture.ts` — Utility hooks (PWA/UX)
-- `lib/utils.ts` — `cn()` (clsx + twMerge), `formatDuration()`, `calculateContrastColor()`
-- `lib/offlineQueue.ts` — Offline write queue for PWA sync
-
-### Component Structure
-
-- `components/ui/` — ~56 shadcn/ui primitive components (button, card, dialog, sheet, tabs, etc.) + `theme/ThemeToggle.tsx`
-- `components/features/trackers/` — Tracker features: `TrackerCard`, `TrackerFilters`, `TrackerView`, `TrackerForm`, `TrackerStatsChart`, `TrackerDetailCharts`, `TrackerComparison`, `EntryPagination`, `GoalForm`, `GoalProgress`, `CalendarHeatmap`, `TrendChart`, `EditEntryModal`, `DeleteTrackerButton`
-- `components/features/trackers/types/` — Per-tracker-type components: `TimerTracker`, `CounterTracker`, `AmountTracker`, `OccurrenceTracker`, `CustomTracker`
-- `components/features/boards/` — Kanban: `KanbanBoard`, `KanbanColumn`, `TaskCard`, `TaskDetailSheet`, `TaskDialog`, `TaskDescription`, `TaskDetailContent`, `CreateBoardDialog`, `AddColumnDialog`, `BoardList`, `UserAssignment`
-- `components/features/dashboard/` — `PinnedTrackers`, `RecentTrackers`, `SummaryStats`
-- `components/features/stats/` — `StatsBreakdown`, `TopTrackers`
-- `components/features/settings/` — `ProfileForm`, `ExportSection`, `ApiTokensSection`
-- `components/features/navigation/` — `BottomNav`, `UserMenu`
-- `components/features/pwa/` — `InstallPrompt`, `OfflineIndicator`, `ServiceWorkerRegistration`
-- `components/features/error/ErrorFallback.tsx`
-- `components/providers/AuthProvider.tsx` — Auth context provider
-
-### Config
-
-- `config/theme.ts` — Theme config (default: system, light/dark color tokens)
-- `next.config.ts` — Next.js config (standalone output for Docker)
-- `tsconfig.json` — Path alias `@/*` → `./*`, ES2017 target, strict mode
-- `components.json` — shadcn/ui configuration
-- `playwright.config.ts` — E2E test configuration
-- `vitest.config.ts` — Unit test configuration
-
-### PWA
-
-- Service worker, Web App Manifest, offline caching, install prompt, pull-to-refresh, swipe gestures
-- `lib/offlineQueue.ts` — Queues writes when offline, syncs when reconnected
-
-### Containerization
-
-- `Dockerfile` — Multi-stage build (Next.js standalone output)
-- `docker-compose.yml` — App + MongoDB 7 (replica set for Prisma transactions) + mongo-init-rs
-- `docker/mongo-init.js` — Initial MongoDB data seeding
-
-## Key Patterns
-
-1. **Server actions + TanStack Query**: All data mutations go through `"use server"` functions in `app/actions/`. Client components use `useTracker` hook + TanStack Query v5 (`useMutation`/`useQuery`) for caching and invalidation.
-2. **Zod validation**: All server action inputs validated with Zod v4 schemas before Prisma operations. Client forms mirror zod schemas via `zodResolver`.
-3. **NextAuth v5 JWT auth**: JWT session strategy, `authorized` callback guards protected routes. Unauthenticated users redirected to `/login`.
-4. **Kanban boards**: `Board` → `BoardColumn` → `BoardTask` with drag-and-drop via `@dnd-kit`.
-5. **Tracker type dispatch**: Each `TrackerType` has its own UI component in `components/features/trackers/types/` and distinct statistics update logic in entries server actions.
-6. **Pagination**: Tracked via URL search params (`page`, `limit`, `status`, `type`, `q`, `sort`). Shared `Pagination` and `LimitSelector` components.
-7. **Offline-first PWA**: Reads from cache when offline, writes queued via `offlineQueue.ts` and synced on reconnect.
-8. **Mobile-first UX**: Touch-optimized (44x44px tap targets), collapsible sidebar, bottom nav on mobile, swipe gestures, pull-to-refresh.
-
-## Coding Conventions
-
-- **No `any`** — use `unknown` + type guards instead
-- **Prefer type guards** over type assertions (`as`)
-- **Component props**: explicit interface/type, no `React.FC`, destructure in function signature
-- **Handle `null` and `undefined` distinctly** — don't rely on falsy checks
-- **Discriminated unions** for state and action responses
-- **Forms**: always `react-hook-form` with `zodResolver`, mirror server action zod schemas
-- **UI**: only shadcn/ui (new-york) + Radix UI primitives + Lucide icons — no alternative libraries
-- **Mobile-first responsive** with Tailwind breakpoints; WCAG 2.1 AA (semantic HTML, ARIA, 4.5:1 contrast, keyboard nav)
+- No `any`; prefer type guards over `as`. Handle `null` vs `undefined` explicitly.
+- Validate every API input with the Zod schemas in `lib/schemas.ts`; keep client forms in sync with them.
+- UI: Tailwind tokens from `globals.css` (`bg-bg`, `text-fg-muted`, `surface`, `brand-gradient`, …), Radix primitives, Lucide icons via `components/ui/icon.tsx`. 44px touch targets, mobile-first breakpoints, use full width on large screens.
+- Avoid rendering time/locale/`window`-dependent text during SSR without `useSyncExternalStore` or `suppressHydrationWarning` (React #418).
+- Don't call `setState` synchronously inside effects (lint rule `react-hooks/set-state-in-effect`).
