@@ -16,6 +16,10 @@ on:
         description: "Push the image to GHCR"
         type: boolean
         default: true
+      debug:
+        description: "Deploy step: print the full webhook request/response"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -108,3 +112,30 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Trigger deployment
+        if: steps.opts.outputs.push == 'true'
+        env:
+          DEPLOYMENT_HOST: ${{ secrets.DEPLOYMENT_HOST }}
+          DEPLOYMENT_APP_UUID: ${{ secrets.DEPLOYMENT_APP_UUID }}
+          DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+          DEBUG: ${{ inputs.debug || 'false' }} # inputs is empty on push, so push runs stay quiet
+        run: |
+          set -euo pipefail
+          url="https://${DEPLOYMENT_HOST}/api/v1/deploy?uuid=${DEPLOYMENT_APP_UUID}&force=false"
+          args=(-L --location-trusted --post301 --post302 --post303
+                --fail --request POST
+                --header "Authorization: Bearer ${DEPLOYMENT_TOKEN}")
+
+          if [ "$DEBUG" = "true" ]; then
+            # manual debug run: full request/response trace, body printed
+            curl -v --show-error "${args[@]}" "$url"
+            echo
+          else
+            # normal run: no output except an error message on failure
+            if ! curl --silent --show-error --output /dev/null "${args[@]}" "$url"; then
+              echo "::error::Deployment trigger failed"
+              exit 1
+            fi
+          fi
+          echo "Deployment triggered"

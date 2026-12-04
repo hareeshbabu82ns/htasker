@@ -88,3 +88,10 @@ curl -X POST https://track.example.com/api/v1/entries -H "x-api-key: htk_..." -H
 | GET/PATCH | `/api/v1/admin/settings` | admin session only |
 
 Errors are JSON `{ "error": string, "details"?: … }` with 401/403/404/409/422 status codes.
+
+
+### Deploy Github Secrets
+```sh
+gh secret set DEPLOYMENT_APP_UUID --body "wggk00o******"
+gh secret set -f ~/.ssh/.coolify.env
+```
