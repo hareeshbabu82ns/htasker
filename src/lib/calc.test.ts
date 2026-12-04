@@ -67,3 +67,30 @@ describe("format", () => {
   });
   it("slugifies names", () => expect(slugify("Café  Latte!")).toBe("cafe-latte"));
 });
+
+import { normalizeDomain, settingsPatchSchema } from "./schemas";
+import { isEmailAllowed } from "./registration";
+
+describe("registration allow-list", () => {
+  it("normalizes the ways people type domains", () => {
+    for (const raw of ["Example.com", "@example.com", "*.example.com", "https://example.com/", "user@example.com", "example.com.", " example.com:443 "]) {
+      expect(normalizeDomain(raw)).toBe("example.com");
+    }
+  });
+  it("accepts real-world domains and rejects junk", () => {
+    const ok = settingsPatchSchema.safeParse({ allowedDomains: ["@gmail.com", "home.lan", "xn--bcher-kva.de", "sub.company.co.uk", "localhost", "my-company.io"] });
+    expect(ok.success).toBe(true);
+    expect(ok.data?.allowedDomains).toEqual(["gmail.com", "home.lan", "xn--bcher-kva.de", "sub.company.co.uk", "localhost", "my-company.io"]);
+    expect(settingsPatchSchema.safeParse({ allowedDomains: ["exa mple.com"] }).success).toBe(false);
+    expect(settingsPatchSchema.safeParse({ allowedDomains: ["-bad.com"] }).success).toBe(false);
+  });
+  it("matches domains, subdomains and listed emails", () => {
+    const s = { appName: "x", registrationMode: "restricted" as const, allowedDomains: ["example.com"], allowedEmails: ["friend@gmail.com"] };
+    expect(isEmailAllowed(s, "a@example.com")).toBe(true);
+    expect(isEmailAllowed(s, "a@mail.example.com")).toBe(true);
+    expect(isEmailAllowed(s, "a@notexample.com")).toBe(false);
+    expect(isEmailAllowed(s, "Friend@Gmail.com")).toBe(true);
+    expect(isEmailAllowed({ ...s, registrationMode: "closed" }, "a@example.com")).toBe(false);
+    expect(isEmailAllowed({ ...s, registrationMode: "open" }, "x@y.z")).toBe(true);
+  });
+});

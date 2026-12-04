@@ -17,11 +17,12 @@ import { authClient } from "@/lib/auth-client";
 import { relativeTime } from "@/lib/format";
 import type { AppSettingsDTO } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
+import { normalizeDomain } from "@/lib/schemas";
 
-function ListEditor({ label, placeholder, values, onChange }: { label: string; placeholder: string; values: string[]; onChange: (v: string[]) => void }) {
+function ListEditor({ label, placeholder, values, onChange, normalize = (v: string) => v.trim().toLowerCase() }: { label: string; placeholder: string; values: string[]; onChange: (v: string[]) => void; normalize?: (v: string) => string }) {
   const [draft, setDraft] = useState("");
   const add = () => {
-    const items = draft.split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter((s) => s !== "" && !values.includes(s));
+    const items = [...new Set(draft.split(/[\s,;]+/).map(normalize).filter((s) => s !== "" && !values.includes(s)))];
     if (items.length > 0) onChange([...values, ...items]);
     setDraft("");
   };
@@ -97,7 +98,7 @@ function RegistrationForm({ initial }: { initial: AppSettingsDTO }) {
         </p>
         {draft.registrationMode === "restricted" ? (
           <div className="grid gap-5 md:grid-cols-2">
-            <ListEditor label="Allowed domains" placeholder="example.com" values={draft.allowedDomains} onChange={(allowedDomains) => setDraft({ ...draft, allowedDomains })} />
+            <ListEditor label="Allowed domains" placeholder="example.com" normalize={normalizeDomain} values={draft.allowedDomains} onChange={(allowedDomains) => setDraft({ ...draft, allowedDomains })} />
             <ListEditor label="Allowed emails" placeholder="friend@gmail.com" values={draft.allowedEmails} onChange={(allowedEmails) => setDraft({ ...draft, allowedEmails })} />
           </div>
         ) : null}

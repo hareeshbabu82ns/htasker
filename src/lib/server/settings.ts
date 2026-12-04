@@ -21,10 +21,4 @@ export async function updateAppSettings(patch: Partial<AppSettingsDTO>): Promise
   return getAppSettings();
 }
 
-export function isEmailAllowed(settings: AppSettingsDTO, email: string): boolean {
-  const normalized = email.trim().toLowerCase();
-  if (settings.registrationMode === "open") return true;
-  if (settings.registrationMode === "closed") return false;
-  const domain = normalized.split("@")[1] ?? "";
-  return settings.allowedEmails.includes(normalized) || settings.allowedDomains.includes(domain);
-}
+export { isEmailAllowed } from "@/lib/registration";

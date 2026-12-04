@@ -97,20 +97,43 @@ export const apiKeyInputSchema = z.object({
   expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
 });
 
+/** Accepts "example.com", "@example.com", "*.example.com", "https://example.com/", "home.lan". */
+export function normalizeDomain(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^.*@/, "")
+    .replace(/^\*\./, "")
+    .replace(/[/?#].*$/, "")
+    .replace(/:\d+$/, "")
+    .replace(/\.+$/, "");
+}
+
+const domainSchema = z
+  .string()
+  .transform(normalizeDomain)
+  .pipe(
+    z
+      .string()
+      .min(1, "Domain is empty")
+      .max(253)
+      .regex(/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/, "Use a domain like example.com"),
+  );
+
 export const settingsPatchSchema = z.object({
   appName: z.string().trim().min(1).max(40).optional(),
   registrationMode: z.enum(["closed", "open", "restricted"]).optional(),
   allowedDomains: z
-    .array(
-      z
-        .string()
-        .trim()
-        .toLowerCase()
-        .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, "Invalid domain"),
-    )
+    .array(domainSchema)
     .max(200)
+    .transform((list) => [...new Set(list)])
     .optional(),
-  allowedEmails: z.array(z.string().trim().toLowerCase().pipe(z.email())).max(1000).optional(),
+  allowedEmails: z
+    .array(z.string().trim().toLowerCase().pipe(z.email("Use a full email like name@example.com")))
+    .max(1000)
+    .transform((list) => [...new Set(list)])
+    .optional(),
 });
 
 export { objectId };
